@@ -1,0 +1,150 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Music Composer</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <style>
+        body { background-color: #0b0f19; color: #f3f4f6; }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-6">
+
+    <div class="w-full max-w-2xl bg-[#111827] rounded-2xl shadow-2xl border border-gray-800 p-8">
+        <!-- Header -->
+        <div class="text-center mb-8">
+            <h1 class="text-3xl font-bold bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">
+                Deep Learning MIDI Composer
+            </h1>
+            <p class="text-gray-400 mt-2 text-sm">Train an LSTM network to compose original melodies</p>
+        </div>
+
+        <!-- Section 1: Upload Data -->
+        <div class="bg-[#1f2937] border border-gray-700 rounded-xl p-6 mb-6">
+            <h2 class="text-lg font-semibold mb-3 flex items-center justify-between">
+                <span>1. Load Training Dataset</span>
+                <span class="text-xs text-cyan-400 bg-cyan-950 px-2 py-0.5 rounded-full" id="fileCount">
+                    {{ file_count }} Files Cached
+                </span>
+            </h2>
+            <div class="border-2 border-dashed border-gray-600 rounded-lg p-6 text-center hover:border-cyan-500 transition-colors cursor-pointer relative" id="dropzone">
+                <input type="file" id="fileInput" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept=".mid,.midi">
+                <p class="text-sm text-gray-400" id="uploadStatus">Drag & drop MIDI files here or click to browse</p>
+            </div>
+        </div>
+
+        <!-- Section 2: Core Processing Actions -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <!-- Train Control -->
+            <button id="btnTrain" class="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-medium py-3 px-4 rounded-xl shadow transition duration-200 cursor-pointer disabled:opacity-50">
+                ⚙️ Train Neural Model
+            </button>
+            <!-- Generate Control -->
+            <button id="btnGenerate" class="bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-medium py-3 px-4 rounded-xl shadow transition duration-200 cursor-pointer disabled:opacity-50">
+                🎼 Compose Melody
+            </button>
+        </div>
+
+        <!-- Status Console Monitoring Output -->
+        <div id="statusConsole" class="bg-black/40 border border-gray-800 rounded-xl p-4 text-xs font-mono text-gray-400 min-h-[60px] flex items-center justify-center">
+            System ready. Upload files or launch operations.
+        </div>
+
+        <!-- Section 3: Downloads -->
+        <div id="downloadSection" class="hidden mt-6 pt-6 border-t border-gray-800 text-center">
+            <p class="text-sm text-emerald-400 font-medium mb-3">✨ Composition Complete!</p>
+            <a id="btnDownload" href="#" class="inline-flex items-center gap-2 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-white text-sm font-medium py-2.5 px-6 rounded-xl transition duration-200">
+                📥 Download Generated MIDI Track
+            </a>
+        </div>
+    </div>
+
+    <!-- Frontend Functional Controller Logic -->
+    <script>
+        const fileInput = document.getElementById('fileInput');
+        const uploadStatus = document.getElementById('uploadStatus');
+        const fileCountEl = document.getElementById('fileCount');
+        const btnTrain = document.getElementById('btnTrain');
+        const btnGenerate = document.getElementById('btnGenerate');
+        const statusConsole = document.getElementById('statusConsole');
+        const downloadSection = document.getElementById('downloadSection');
+        const btnDownload = document.getElementById('btnDownload');
+
+        function logStatus(msg, isError = false) {
+            statusConsole.innerText = msg;
+            statusConsole.className = `bg-black/40 border border-gray-800 rounded-xl p-4 text-xs font-mono min-h-[60px] flex items-center justify-center text-center ${isError ? 'text-red-400' : 'text-cyan-400'}`;
+        }
+
+        // Handle File Async Uploads
+        fileInput.addEventListener('change', async (e) => {
+            if (!e.target.files.length) return;
+            const file = e.target.files[0];
+            const formData = new FormData();
+            formData.append('file', file);
+
+            uploadStatus.innerText = "Uploading file sequence...";
+            logStatus(`Uploading ${file.filename}...`);
+
+            try {
+                const res = await fetch('/upload', { method: 'POST', body: formData });
+                const data = await res.json();
+                if(data.success) {
+                    uploadStatus.innerText = `Uploaded: ${data.filename}`;
+                    logStatus("File loaded into local storage successfully.");
+                    setTimeout(() => location.reload(), 1000); // Quick refresh to update data counts safely
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (err) {
+                uploadStatus.innerText = "Upload failed.";
+                logStatus(err.message, true);
+            }
+        });
+
+        // Trigger Model Training Loop Engine
+        btnTrain.addEventListener('click', async () => {
+            btnTrain.disabled = true;
+            logStatus("⏳ Training running (Check terminal terminal logs for real-time validation steps)...");
+            
+            try {
+                const res = await fetch('/train', { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    logStatus("✅ Training Complete! Model weights successfully stored locally.");
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (err) {
+                logStatus(`Error: ${err.message}`, true);
+            } finally {
+                btnTrain.disabled = false;
+            }
+        });
+
+        // Trigger Music Generation Engine Layout
+        btnGenerate.addEventListener('click', async () => {
+            btnGenerate.disabled = true;
+            logStatus("🔮 Predicting note tokens and assembling composition...");
+            downloadSection.classList.add('hidden');
+
+            try {
+                const res = await fetch('/generate', { method: 'POST' });
+                const data = await res.json();
+                if (data.success) {
+                    logStatus("🎉 New MIDI track produced cleanly!");
+                    btnDownload.href = data.file_url;
+                    downloadSection.classList.remove('hidden');
+                } else {
+                    throw new Error(data.error);
+                }
+            } catch (err) {
+                logStatus(`Error: ${err.message}`, true);
+            } finally {
+                btnGenerate.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>
